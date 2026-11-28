@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AXIOM PnL Studio — Video & PNG Export</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #0b0b0e;
+      color: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 14px 48px;
+      gap: 18px;
+    }
+
+    .stage-wrapper {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      aspect-ratio: 16 / 9;
+      background: #000000;
+      position: relative;
+      overflow: hidden;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+      container-type: inline-size;
+    }
+
+    .stage.preset-post {
+      max-width: 720px;
+      aspect-ratio: 16 / 9;
+    }
+
+    .stage.preset-reels {
+      max-width: 390px;
+      aspect-ratio: 9 / 16;
+    }
+
+    .stage.preset-square {
+      max-width: 480px;
+      aspect-ratio: 1 / 1;
+    }
+
+    /* Фоновый слой: чёрный цвет, картинка или видео */
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      background: #000000;
+      overflow: hidden;
+    }
+
+    .bg-media {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .bg-media.active {
+      display: block;
+    }
+
+    .bg-tint {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+    }
+
+    body.fullscreen-mode {
+      padding: 0;
+      background: #000000;
+      justify-content: center;
+    }
+
+    body.fullscreen-mode .controls {
+      display: none;
+    }
+
+    body.fullscreen-mode .stage-wrapper {
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    body.fullscreen-mode .stage {
+      width: 100vw;
+      height: 100dvh;
+      max-width: none;
+      aspect-ratio: auto;
+      border: none;
+      border-radius: 0;
+    }
+
+    /* Левый верхний угол: только значок без текста */
+    .icon-top-left {
+      position: absolute;
+      top: 6.2%;
+      left: 5.2%;
+      z-index: 2;
+      width: clamp(16px, 2.7cqw, 24px);
+      height: clamp(16px, 2.7cqw, 24px);
+      user-select: none;
+    }
+
+    .icon-top-left svg {
+      width: 100%;
+      height: 100%;
+      fill: #ffffff;
+    }
+
+    /* Правый верхний угол: слово AXIOM */
+    .brand-top-right {
+      position: absolute;
+      top: 7.2%;
+      right: 5.5%;
+      z-index: 2;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: clamp(18px, 3.3cqw, 28px);
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      color: rgba(255, 255, 255, 0.9);
+      text-transform: uppercase;
+      line-height: 1;
+      user-select: none;
+    }
+
+    /* Основной блок карточки слева */
+    .card {
+      position: absolute;
+      left: 5.2%;
+      top: 52%;
+      transform: translateY(-50%);
+      z-index: 2;
+      width: 46%;
+      min-width: 240px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stage.preset-reels .card {
+      width: 84%;
+      left: 7%;
+    }
+
+    .ticker {
+      font-size: clamp(17px, 2.95cqw, 25px);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      line-height: 1.15;
+      margin-bottom: 2.2cqw;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Широкая бирюзово-зелёная плашка */
+    .pnl-banner {
+      background: #24e39a;
+      color: #071912;
+      font-size: clamp(32px, 6.2cqw, 52px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      padding: 1.4cqw 2.4cqw;
+      border-radius: 2px;
+      width: 100%;
+      display: block;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 2.6cqw;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .pnl-banner.negative {
+      background: #ff4d67;
+      color: #ffffff;
+    }
+
+    /* Таблица статистики */
+    .stats {
+      display: flex;
+      flex-direction: column;
+      gap: 1.1cqw;
+      font-size: clamp(15px, 2.55cqw, 21px);
+      line-height: 1.25;
+      margin-bottom: 3.2cqw;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      width: 86%;
+    }
+
+    .stat-label {
+      color: #d4d4d8;
+      font-weight: 400;
+    }
+
+    .stat-value {
+      color: #ffffff;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: left;
+      min-width: 34%;
+    }
+
+    .stat-value.percent {
+      color: #24e39a;
+    }
+
+    .stat-value.percent.negative {
+      color: #ff4d67;
+    }
+
+    /* Юзер-блок: аватар 1:1 + ник */
+    .user-block {
+      display: flex;
+      align-items: center;
+      gap: 1.8cqw;
+      margin-bottom: 1.6cqw;
+    }
+
+    .avatar {
+      width: clamp(40px, 6.4cqw, 52px);
+      height: clamp(40px, 6.4cqw, 52px);
+      border-radius: 5px;
+      object-fit: cover;
+      background: #1a1a1f;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .handle {
+      font-size: clamp(22px, 4.1cqw, 35px);
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.015em;
+      line-height: 1.1;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Сноска внизу */
+    .footer-note {
+      display: flex;
+      align-items: center;
+      gap: 0.7cqw;
+      font-size: clamp(10px, 1.55cqw, 13.5px);
+      color: rgba(255, 255, 255, 0.82);
+      font-weight: 400;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+    }
+
+    .footer-icon {
+      width: 1.6cqw;
+      min-width: 11px;
+      height: 1.6cqw;
+      min-height: 11px;
+      flex-shrink: 0;
+      opacity: 0.88;
+    }
+
+    .footer-note strong {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    /* Панель управления */
+    .controls {
+      width: 100%;
+      max-width: 440px;
+      background: #141418;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+      font-size: 14px;
+    }
+
+    .controls-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .preset-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .preset-btn {
+      background: #0e0e12;
+      border: 1px solid #2b2b34;
+      color: #bbb;
+      padding: 9px 4px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .preset-btn.active {
+      background: rgba(36, 227, 154, 0.16);
+      border-color: #24e39a;
+      color: #24e39a;
+    }
+
+    .auto-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0e0e12;
+      border: 1px solid #282830;
+      padding: 10px 12px;
+      border-radius: 9px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: #ddd;
+      cursor: pointer;
+    }
+
+    .auto-toggle input {
+      accent-color: #24e39a;
+      width: 18px;
+      height: 18px;
+    }
+
+    .section-box {
+      background: #0e0e12;
+      border: 1px solid #25252e;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #b7b7c2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .bg-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      background: #1a1a22;
+      border: 1px solid #30303c;
+      color: #fff;
+      padding: 8px 6px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      text-align: center;
+    }
+
+    .mini-btn:hover {
+      border-color: #24e39a;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: #aaa;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: #24e39a;
+    }
+
+    .grid-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      color: #9e9ea8;
+      font-size: 12px;
+    }
+
+    .field input {
+      background: #0b0b0e;
+      border: 1px solid #2c2c35;
+      color: #fff;
+      padding: 10px 11px;
+      border-radius: 8px;
+      font-size: 16px;
+      outline: none;
+      width: 100%;
+    }
+
+    .field input:focus {
+      border-color: #24e39a;
+    }
+
+    .file-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .file-btn {
+      background: #1d1d25;
+      border: 1px solid #343440;
+      color: #fff;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn {
+      padding: 12px 10px;
+      border: none;
+      border-radius: 9px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 14px;
+      touch-action: manipulation;
+    }
+
+    .btn-primary {
+      background: #24e39a;
+      color: #05130d;
+    }
+
+    .btn-secondary {
+      background: #23232b;
+      color: #ffffff;
+      border: 1px solid #363642;
+    }
+
+    .exit-fs-btn {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: 14px;
+      z-index: 200;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 8px;
+      display: none;
+      backdrop-filter: blur(6px);
+      touch-action: manipulation;
+    }
+
+    body.fullscreen-mode .exit-fs-btn {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <button type="button" class="exit-fs-btn" id="btnExitFs" data-i18n="exitFs">← Назад к настройкам</button>
+
+  <div class="stage-wrapper">
+    <div class="stage preset-post" id="captureStage">
+      <div class="bg-layer">
+        <video id="bgVideo" class="bg-media" autoplay loop playsinline></video>
+        <img id="bgImage" class="bg-media" alt="bg" />
+        <div class="bg-tint" id="bgTint"></div>
+      </div>
+
+      <!-- В левом верхнем углу только белый значок (треугольник + трапеция) без текста -->
+      <div class="icon-top-left" id="outTopLeftIcon">
+        <svg viewBox="0 0 100 88" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="50,4 70,38 30,38" />
+          <polygon points="22,52 78,52 96,84 4,84" />
+        </svg>
+      </div>
+
+      <!-- В правом верхнем углу слово AXIOM -->
+      <div class="brand-top-right" id="outTopRightWord">AXIOM</div>
+
+      <div class="card">
+        <div class="ticker" id="outTicker">TRUST</div>
+        <div class="pnl-banner" id="outPnlUsd">+$2K</div>
+
+        <div class="stats">
+          <div class="stat-row">
+            <span class="stat-label">PNL</span>
+            <span class="stat-value percent" id="outPnlPct">+68.09%</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Invested</span>
+            <span class="stat-value" id="outInvested">$3K</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Position</span>
+            <span class="stat-value" id="outPosition">$5K</span>
+          </div>
+        </div>
+
+        <div class="user-block">
+          <img
+            id="outAvatar"
+            class="avatar"
+            src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='%231b1b20'/><circle cx='60' cy='60' r='26' fill='%2324e39a'/></svg>"
+            alt="avatar"
+          />
+          <div class="handle" id="outHandle">@kixo</div>
+        </div>
+
+        <div class="footer-note">
+          <span>Save 10% on fees</span>
+          <svg class="footer-icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8 1.5L13.5 3.8V7.6C13.5 11.1 11.15 14.1 8 15C4.85 14.1 2.5 11.1 2.5 7.6V3.8L8 1.5Z" stroke="white" stroke-width="1.3"/>
+            <path d="M8 5L10.3 9.2H5.7L8 5Z" fill="white"/>
+          </svg>
+          <strong id="outFooterDomain">axiom.trade</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls" id="controlsPanel">
+    <div class="controls-header">
+      <span>AXIOM Card Studio</span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="statusBadge" style="color:#24e39a;font-size:12px;">16:9 Оригинал</span>
+        <button type="button" id="btnLangToggle" style="background:#1e1e26;border:1px solid #343442;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">RU / EN</button>
+      </div>
+    </div>
+
+    <div class="preset-tabs">
+      <button type="button" class="preset-btn active" data-preset="preset-post" data-i18n="presetPost">16:9 Оригинал</button>
+      <button type="button" class="preset-btn" data-preset="preset-reels" data-i18n="presetReels">9:16 Reels</button>
+      <button type="button" class="preset-btn" data-preset="preset-square" data-i18n="presetSquare">1:1 Квадрат</button>
+    </div>
+
+    <!-- Настройка фона (видео / картинка / чёрный) -->
+    <div class="section-box">
+      <div class="section-title">
+        <span data-i18n="bgTitle">Фон сцены</span>
+        <span id="bgModeLabel" style="color:#24e39a;font-size:11px;">Чёрный</span>
+      </div>
+      <div class="bg-actions">
+        <button type="button" class="mini-btn" id="btnPickBgVideo" data-i18n="btnBgVideo">Видео фон</button>
+        <button type="button" class="mini-btn" id="btnPickBgImg" data-i18n="btnBgImg">Фото фон</button>
+        <button type="button" class="mini-btn" id="btnClearBg" data-i18n="btnBgBlack">Чёрный</button>
+      </div>
+      <div class="bg-actions">
+        <button type="button" class="mini-btn" id="btnToggleMute">Звук: ВКЛ</button>
+        <button type="button" class="mini-btn" id="btnRestartVid" data-i18n="btnRestart">Сначала</button>
+        <button type="button" class="mini-btn" id="btnPauseVid">Пауза</button>
+      </div>
+      <input type="file" id="bgVideoInput" accept="video/*" style="display:none" />
+      <input type="file" id="bgImgInput" accept="image/*" style="display:none" />
+      <div class="slider-row">
+        <span data-i18n="volLabel">Громкость видео</span>
+        <input type="range" id="bgVolSlider" min="0" max="100" value="100" />
+        <span id="bgVolVal">100%</span>
+      </div>
+      <div class="slider-row">
+        <span data-i18n="dimLabel">Затемнение фона</span>
+        <input type="range" id="bgDimSlider" min="0" max="85" value="25" />
+        <span id="bgDimVal">25%</span>
+      </div>
+    </div>
+
+    <label class="auto-toggle">
+      <span data-i18n="autoCalcLabel">Авторасчёт (Invested + PNL%)</span>
+      <input type="checkbox" id="autoCalc" checked />
+    </label>
+
+    <label class="auto-toggle">
+      <span data-i18n="topLeftIconLabel">Значок в левом углу (без текста)</span>
+      <input type="checkbox" id="showTopLeftIcon" checked />
+    </label>
+
+    <label class="auto-toggle">
+      <span data-i18n="axiomWordLabel">Слово AXIOM в правом углу</span>
+      <input type="checkbox" id="showAxiomWord" checked />
+    </label>
+
+    <div class="grid-inputs">
+      <div class="field">
+        <label data-i18n="tickerLabel">Тикер монеты</label>
+        <input id="inTicker" value="TRUST" />
+      </div>
+      <div class="field">
+        <label data-i18n="handleLabel">Никнейм</label>
+        <input id="inHandle" value="@kixo" />
+      </div>
+      <div class="field">
+        <label data-i18n="investedLabel">Invested ($)</label>
+        <input id="inInvested" value="$3K" />
+      </div>
+      <div class="field">
+        <label data-i18n="pnlPctLabel">PNL (%)</label>
+        <input id="inPnlPct" value="+68.09%" />
+      </div>
+      <div class="field">
+        <label data-i18n="pnlUsdLabel">Прибыль ($)</label>
+        <input id="inPnlUsd" value="+$2K" />
+      </div>
+      <div class="field">
+        <label data-i18n="positionLabel">Position ($)</label>
+        <input id="inPosition" value="$5K" />
+      </div>
+      <div class="field full">
+        <label data-i18n="avatarLabel">Аватар 1:1 (фото или ссылка)</label>
+        <div class="file-row">
+          <input id="inAvatar" placeholder="https://..." />
+          <button type="button" class="file-btn" id="btnPickFile" data-i18n="btnPhoto">Фото</button>
+          <input type="file" id="fileInput" accept="image/*" style="display:none" />
+        </div>
+      </div>
+      <div class="field full">
+        <label data-i18n="domainLabel">Домен внизу</label>
+        <input id="inFooter" value="axiom.trade" />
+      </div>
+    </div>
+
+    <div class="btn-row" style="grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; margin-top: 14px;">
+      <button type="button" class="btn btn-primary" id="btnExportVideo">Скачать видео</button>
+      <button type="button" class="btn btn-secondary" id="btnDownload">Скачать PNG</button>
+      <button type="button" class="btn btn-secondary" id="btnFullscreen" data-i18n="btnFullscreen">Весь экран</button>
+    </div>
+    <div id="recordStatus" style="margin-top:8px;font-size:12px;color:#9e9ea8;text-align:center;min-height:16px;"></div>
+  </div>
+
+  <script>
+    let currentLang = "ru";
+    let bgModeState = "black";
+    let statusState = "idle";
+    let lastSavedExt = "mp4";
+
+    const I18N = {
+      ru: {
+        exitFs: "← Назад к настройкам",
+        presetPost: "16:9 Оригинал",
+        presetReels: "9:16 Reels",
+        presetSquare: "1:1 Квадрат",
+        bgTitle: "Фон сцены",
+        bgBlack: "Чёрный",
+        bgPhoto: "Фото",
+        bgVideoAudio: "Видео (со звуком)",
+        btnBgVideo: "Видео фон",
+        btnBgImg: "Фото фон",
+        btnBgBlack: "Чёрный",
+        soundOn: "Звук: ВКЛ",
+        soundOff: "Звук: ВЫКЛ",
+        soundOffTap: "Звук: ВЫКЛ (тапни)",
+        btnRestart: "Сначала",
+        btnPause: "Пауза",
+        btnPlay: "Пуск",
+        volLabel: "Громкость видео",
+        dimLabel: "Затемнение фона",
+        autoCalcLabel: "Авторасчёт (Invested + PNL%)",
+        topLeftIconLabel: "Значок в левом углу (без текста)",
+        axiomWordLabel: "Слово AXIOM в правом углу",
+        tickerLabel: "Тикер монеты",
+        handleLabel: "Никнейм",
+        investedLabel: "Invested ($)",
+        pnlPctLabel: "PNL (%)",
+        pnlUsdLabel: "Прибыль ($)",
+        positionLabel: "Position ($)",
+        avatarLabel: "Аватар 1:1 (фото или ссылка)",
+        btnPhoto: "Фото",
+        domainLabel: "Домен внизу",
+        btnExportVideo: "Скачать видео",
+        btnSaveVideo: "Сохранить",
+        btnDownloadPng: "Скачать PNG",
+        btnRendering: "Рендер...",
+        btnFullscreen: "Весь экран",
+        stLoaded: "Видео загружено — оверлей наложен поверх.",
+        stNoVideo: "Сначала загрузи видео через «Видео фон».",
+        stNoMr: "Браузер не поддерживает запись видео — открой «Весь экран» и запиши экран.",
+        stRecording: "Идёт плавная запись — нажми «Сохранить», когда хватит.",
+        stSaved: "Готово! Видео сохранено"
+      },
+      en: {
+        exitFs: "← Back to settings",
+        presetPost: "16:9 Original",
+        presetReels: "9:16 Reels",
+        presetSquare: "1:1 Square",
+        bgTitle: "Scene Background",
+        bgBlack: "Black",
+        bgPhoto: "Photo",
+        bgVideoAudio: "Video (with audio)",
+        btnBgVideo: "Video BG",
+        btnBgImg: "Photo BG",
+        btnBgBlack: "Black",
+        soundOn: "Sound: ON",
+        soundOff: "Sound: OFF",
+        soundOffTap: "Sound: OFF (tap)",
+        btnRestart: "Restart",
+        btnPause: "Pause",
+        btnPlay: "Play",
+        volLabel: "Video volume",
+        dimLabel: "Background dim",
+        autoCalcLabel: "Auto-calc (Invested + PNL%)",
+        topLeftIconLabel: "Top-left icon (no text)",
+        axiomWordLabel: "AXIOM label top-right",
+        tickerLabel: "Token ticker",
+        handleLabel: "Handle",
+        investedLabel: "Invested ($)",
+        pnlPctLabel: "PNL (%)",
+        pnlUsdLabel: "Profit ($)",
+        positionLabel: "Position ($)",
+        avatarLabel: "1:1 Avatar (image or URL)",
+        btnPhoto: "Image",
+        domainLabel: "Footer domain",
+        btnExportVideo: "Download Video",
+        btnSaveVideo: "Save",
+        btnDownloadPng: "Download PNG",
+        btnRendering: "Rendering...",
+        btnFullscreen: "Fullscreen",
+        stLoaded: "Video loaded — overlay applied on top.",
+        stNoVideo: "Upload a video via «Video BG» first.",
+        stNoMr: "MediaRecorder not supported — use Fullscreen + screen recording.",
+        stRecording: "Recording smoothly — press «Save» when ready.",
+        stSaved: "Done! Video saved"
+      }
+    };
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.ru[key] || key;
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (I18N[lang][key]) el.textContent = I18N[lang][key];
+      });
+
+      const activePreset = document.querySelector(".preset-btn.active");
+      if (activePreset) {
+        document.getElementById("statusBadge").textContent = activePreset.textContent;
+      }
+
+      const bgModeEl = document.getElementById("bgModeLabel");
+      if (bgModeState === "black") bgModeEl.textContent = t("bgBlack");
+      if (bgModeState === "image") bgModeEl.textContent = t("bgPhoto");
+      if (bgModeState === "video") bgModeEl.textContent = t("bgVideoAudio");
+
+      document.getElementById("btnToggleMute").textContent = bgVideo.muted ? t("soundOff") : t("soundOn");
+      document.getElementById("btnPauseVid").textContent = bgVideo.paused && bgVideo.src ? t("btnPlay") : t("btnPause");
+      document.getElementById("btnDownload").textContent = t("btnDownloadPng");
+      document.getElementById("btnExportVideo").textContent = isExportingVideo ? t("btnSaveVideo") : t("btnExportVideo");
+
+      const statusEl = document.getElementById("recordStatus");
+      if (statusState === "loaded") statusEl.textContent = t("stLoaded");
+      else if (statusState === "no_video") statusEl.textContent = t("stNoVideo");
+      else if (statusState === "no_mr") statusEl.textContent = t("stNoMr");
+      else if (statusState === "recording") statusEl.textContent = t("stRecording");
+      else if (statusState === "saved") statusEl.textContent = `${t("stSaved")} (.${lastSavedExt})`;
+    }
+
+    document.getElementById("btnLangToggle").addEventListener("click", () => {
+      applyLanguage(currentLang === "ru" ? "en" : "ru");
+    });
+
+    function parseShortNumber(str) {
+      if (!str) return NaN;
+      const cleaned = String(str).replace(/[\s$,+%]/g, "").toUpperCase();
+      const match = cleaned.match(/^(-?\d*\.?\d+)([KMB])?$/);
+      if (!match) return parseFloat(cleaned);
+      let num = parseFloat(match[1]);
+      const suffix = match[2];
+      if (suffix === "K") num *= 1e3;
+      if (suffix === "M") num *= 1e6;
+      if (suffix === "B") num *= 1e9;
+      return num;
+    }
+
+    function formatShortUsd(val, withSign) {
+      if (isNaN(val)) return "$0";
+      const sign = val < 0 ? "-" : (withSign ? "+" : "");
+      const abs = Math.abs(val);
+      let formatted;
+      if (abs >= 1e9) {
+        formatted = (abs / 1e9).toFixed(abs >= 1e10 ? 1 : 2).replace(/\.00$/, "") + "B";
+      } else if (abs >= 1e6) {
+        formatted = (abs / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+      } else if (abs >= 1e3) {
+        formatted = (abs / 1e3).toFixed(abs >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K";
+      } else {
+        formatted = abs >= 100 ? abs.toFixed(0) : abs.toFixed(2).replace(/\.00$/, "");
+      }
+      return sign + "$" + formatted;
+    }
+
+    function updateBadges() {
+      document.getElementById("outTopLeftIcon").style.display =
+        document.getElementById("showTopLeftIcon").checked ? "" : "none";
+      document.getElementById("outTopRightWord").style.display =
+        document.getElementById("showAxiomWord").checked ? "" : "none";
+    }
+
+    document.getElementById("showTopLeftIcon").addEventListener("change", updateBadges);
+    document.getElementById("showAxiomWord").addEventListener("change", updateBadges);
+
+    // Управление фоном (видео / картинка / чёрный)
+    const bgVideo = document.getElementById("bgVideo");
+    const bgImage = document.getElementById("bgImage");
+    const bgTint = document.getElementById("bgTint");
+
+    document.getElementById("btnPickBgVideo").addEventListener("click", () => {
+      document.getElementById("bgVideoInput").click();
+    });
+
+    let manualAspectLock = false;
+
+    bgVideo.addEventListener("loadedmetadata", function() {
+      if (manualAspectLock) return;
+      const vw = bgVideo.videoWidth;
+      const vh = bgVideo.videoHeight;
+      if (vw && vh) {
+        const stage = document.getElementById("captureStage");
+        stage.style.aspectRatio = `${vw} / ${vh}`;
+        if (vh > vw) {
+          stage.style.maxWidth = "390px";
+        } else if (vw === vh) {
+          stage.style.maxWidth = "480px";
+        } else {
+          stage.style.maxWidth = "720px";
+        }
+      }
+    });
+
+    document.getElementById("bgVideoInput").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      manualAspectLock = false;
+      const url = URL.createObjectURL(file);
+      bgImage.classList.remove("active");
+      bgVideo.src = url;
+      bgVideo.muted = false;
+      bgVideo.volume = Number(document.getElementById("bgVolSlider").value) / 100;
+      bgVideo.classList.add("active");
+      bgVideo.play().then(() => {
+        document.getElementById("btnToggleMute").textContent = t("soundOn");
+      }).catch(() => {
+        bgVideo.muted = true;
+        bgVideo.play().catch(() => {});
+        document.getElementById("btnToggleMute").textContent = t("soundOffTap");
+      });
+      bgModeState = "video"; document.getElementById("bgModeLabel").textContent = t("bgVideoAudio");
+      document.getElementById("btnPauseVid").textContent = t("btnPause");
+      statusState = "loaded"; document.getElementById("recordStatus").textContent = t("stLoaded");
+    });
+
+    document.getElementById("btnToggleMute").addEventListener("click", function() {
+      bgVideo.muted = !bgVideo.muted;
+      if (!bgVideo.muted && bgVideo.paused && bgVideo.src) {
+        bgVideo.play().catch(() => {});
+      }
+      this.textContent = bgVideo.muted ? t("soundOff") : t("soundOn");
+    });
+
+    document.getElementById("btnRestartVid").addEventListener("click", function() {
+      if (!bgVideo.src) return;
+      bgVideo.currentTime = 0;
+      bgVideo.play().catch(() => {});
+    });
+
+    document.getElementById("btnPauseVid").addEventListener("click", function() {
+      if (!bgVideo.src) return;
+      if (bgVideo.paused) {
+        bgVideo.play().catch(() => {});
+        this.textContent = t("btnPause");
+      } else {
+        bgVideo.pause();
+        this.textContent = t("btnPlay");
+      }
+    });
+
+    document.getElementById("bgVolSlider").addEventListener("input", function() {
+      const v = Number(this.value);
+      document.getElementById("bgVolVal").textContent = v + "%";
+      bgVideo.volume = v / 100;
+      if (v > 0 && bgVideo.muted) {
+        bgVideo.muted = false;
+        document.getElementById("btnToggleMute").textContent = t("soundOn");
+      }
+    });
+
+    document.getElementById("btnPickBgImg").addEventListener("click", () => {
+      document.getElementById("bgImgInput").click();
+    });
+
+    document.getElementById("bgImgInput").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        bgVideo.pause();
+        bgVideo.classList.remove("active");
+        bgImage.src = ev.target.result;
+        bgImage.classList.add("active");
+        bgModeState = "image"; document.getElementById("bgModeLabel").textContent = t("bgPhoto");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("btnClearBg").addEventListener("click", () => {
+      bgVideo.pause();
+      bgVideo.removeAttribute("src");
+      bgVideo.classList.remove("active");
+      bgImage.removeAttribute("src");
+      bgImage.classList.remove("active");
+      bgModeState = "black"; document.getElementById("bgModeLabel").textContent = t("bgBlack");
+    });
+
+    document.getElementById("bgDimSlider").addEventListener("input", function() {
+      const pct = Number(this.value);
+      document.getElementById("bgDimVal").textContent = pct + "%";
+      bgTint.style.background = `rgba(0, 0, 0, ${(pct / 100).toFixed(2)})`;
+    });
+
+    function syncText() {
+      document.getElementById("outTicker").textContent = document.getElementById("inTicker").value;
+      document.getElementById("outHandle").textContent = document.getElementById("inHandle").value;
+      document.getElementById("outInvested").textContent = document.getElementById("inInvested").value;
+      document.getElementById("outPnlPct").textContent = document.getElementById("inPnlPct").value;
+      document.getElementById("outPnlUsd").textContent = document.getElementById("inPnlUsd").value;
+      document.getElementById("outPosition").textContent = document.getElementById("inPosition").value;
+      document.getElementById("outFooterDomain").textContent = document.getElementById("inFooter").value;
+
+      const pnlNum = parseShortNumber(document.getElementById("inPnlPct").value);
+      const banner = document.getElementById("outPnlUsd");
+      const pct = document.getElementById("outPnlPct");
+      if (!isNaN(pnlNum) && pnlNum < 0) {
+        banner.classList.add("negative");
+        pct.classList.add("negative");
+      } else {
+        banner.classList.remove("negative");
+        pct.classList.remove("negative");
+      }
+    }
+
+    function recalc() {
+      if (document.getElementById("autoCalc").checked) {
+        const inv = parseShortNumber(document.getElementById("inInvested").value);
+        const pct = parseShortNumber(document.getElementById("inPnlPct").value);
+        if (!isNaN(inv) && !isNaN(pct)) {
+          const profit = inv * (pct / 100);
+          const position = inv + profit;
+          document.getElementById("inPnlUsd").value = formatShortUsd(profit, true);
+          document.getElementById("inPosition").value = formatShortUsd(position, false);
+        }
+      }
+      syncText();
+    }
+
+    ["inTicker", "inHandle", "inPnlUsd", "inPosition", "inFooter"].forEach(id => {
+      document.getElementById(id).addEventListener("input", syncText);
+    });
+    document.getElementById("inInvested").addEventListener("input", recalc);
+    document.getElementById("inPnlPct").addEventListener("input", recalc);
+    document.getElementById("autoCalc").addEventListener("change", recalc);
+
+    document.getElementById("inAvatar").addEventListener("input", function() {
+      if (this.value.trim()) {
+        document.getElementById("outAvatar").src = this.value.trim();
+      }
+    });
+
+    document.getElementById("btnPickFile").addEventListener("click", function() {
+      document.getElementById("fileInput").click();
+    });
+
+    document.getElementById("fileInput").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        document.getElementById("outAvatar").src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", function() {
+        manualAspectLock = true;
+        const preset = this.getAttribute("data-preset");
+        const stage = document.getElementById("captureStage");
+        stage.style.aspectRatio = "";
+        stage.style.maxWidth = "";
+        stage.className = "stage " + preset;
+        document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+        this.classList.add("active");
+        document.getElementById("statusBadge").textContent = this.textContent;
+      });
+    });
+
+    document.getElementById("btnFullscreen").addEventListener("click", function() {
+      document.body.classList.add("fullscreen-mode");
+      window.scrollTo(0, 0);
+    });
+
+    document.getElementById("btnExitFs").addEventListener("click", function() {
+      document.body.classList.remove("fullscreen-mode");
+    });
+
+    function renderStageToCanvas(targetCanvas, mode = "full") {
+      const stage = document.getElementById("captureStage");
+      const isReels = stage.classList.contains("preset-reels");
+      const isSquare = stage.classList.contains("preset-square");
+
+      let W, H;
+      if (mode === "light") {
+        W = isReels ? 720 : (isSquare ? 720 : 1280);
+        H = isReels ? 1280 : (isSquare ? 720 : 720);
+      } else {
+        W = isReels ? 1080 : (isSquare ? 1080 : 1920);
+        H = isReels ? 1920 : (isSquare ? 1080 : 1080);
+      }
+      const s = W / (isReels ? 390 : (isSquare ? 480 : 720));
+
+      const canvas = targetCanvas || document.createElement("canvas");
+      if (canvas.width !== W) canvas.width = W;
+      if (canvas.height !== H) canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
+
+      function drawCoverMedia(mediaEl, natW, natH) {
+        if (!natW || !natH) return;
+        const mediaRatio = natW / natH;
+        const canvasRatio = W / H;
+        let dw = W, dh = H, dx = 0, dy = 0;
+        if (mediaRatio > canvasRatio) {
+          dw = H * mediaRatio;
+          dx = (W - dw) * 0.5;
+        } else {
+          dh = W / mediaRatio;
+          dy = (H - dh) * 0.5;
+        }
+        try {
+          ctx.drawImage(mediaEl, dx, dy, dw, dh);
+        } catch (e) {}
+      }
+
+      if (bgVideo.classList.contains("active") && bgVideo.readyState >= 2) {
+        drawCoverMedia(bgVideo, bgVideo.videoWidth, bgVideo.videoHeight);
+      } else if (bgImage.classList.contains("active") && bgImage.complete) {
+        drawCoverMedia(bgImage, bgImage.naturalWidth, bgImage.naturalHeight);
+      }
+
+      const dimAlpha = Number(document.getElementById("bgDimSlider").value) / 100;
+      if (dimAlpha > 0) {
+        ctx.fillStyle = `rgba(0,0,0,${dimAlpha.toFixed(2)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      if (document.getElementById("showTopLeftIcon").checked) {
+        ctx.save();
+        ctx.fillStyle = "#ffffff";
+        const tlX = W * 0.052;
+        const tlY = H * 0.062;
+        const iw = 23 * s;
+        const ih = 20.2 * s;
+
+        ctx.beginPath();
+        ctx.moveTo(tlX + iw * 0.50, tlY + ih * 0.045);
+        ctx.lineTo(tlX + iw * 0.70, tlY + ih * 0.432);
+        ctx.lineTo(tlX + iw * 0.30, tlY + ih * 0.432);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(tlX + iw * 0.22, tlY + ih * 0.591);
+        ctx.lineTo(tlX + iw * 0.78, tlY + ih * 0.591);
+        ctx.lineTo(tlX + iw * 0.96, tlY + ih * 0.955);
+        ctx.lineTo(tlX + iw * 0.04, tlY + ih * 0.955);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (document.getElementById("showAxiomWord").checked) {
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.font = `500 ${Math.round(24 * s)}px Inter, -apple-system, sans-serif`;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "top";
+        ctx.fillText("AXIOM", W * 0.945, H * 0.072);
+      }
+
+      const leftX = W * 0.052;
+      const cardW = isReels ? W * 0.84 : W * 0.45;
+      let curY = H * 0.5 - (isReels ? 150 : 138) * s;
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `600 ${Math.round(21 * s)}px Inter, -apple-system, sans-serif`;
+      ctx.fillText(document.getElementById("inTicker").value, leftX, curY);
+      curY += 34 * s;
+
+      const pnlUsdText = document.getElementById("inPnlUsd").value;
+      const pnlNum = parseShortNumber(document.getElementById("inPnlPct").value);
+      const isNeg = !isNaN(pnlNum) && pnlNum < 0;
+      const bannerFont = Math.round(44 * s);
+      const boxH = Math.round(62 * s);
+
+      ctx.fillStyle = isNeg ? "#ff4d67" : "#24e39a";
+      ctx.beginPath();
+      ctx.roundRect(leftX, curY, cardW, boxH, 2 * s);
+      ctx.fill();
+
+      ctx.fillStyle = isNeg ? "#ffffff" : "#071912";
+      ctx.font = `800 ${bannerFont}px Inter, -apple-system, sans-serif`;
+      ctx.textBaseline = "middle";
+      ctx.fillText(pnlUsdText, leftX + 16 * s, curY + boxH * 0.52);
+      curY += boxH + 22 * s;
+
+      ctx.textBaseline = "top";
+      const statFont = Math.round(18.5 * s);
+      const rowGap = 27 * s;
+      const valX = leftX + cardW * 0.56;
+
+      const rows = [
+        ["PNL", document.getElementById("inPnlPct").value, isNeg ? "#ff4d67" : "#24e39a"],
+        ["Invested", document.getElementById("inInvested").value, "#ffffff"],
+        ["Position", document.getElementById("inPosition").value, "#ffffff"]
+      ];
+
+      rows.forEach(([label, val, color]) => {
+        ctx.font = `400 ${statFont}px Inter, -apple-system, sans-serif`;
+        ctx.fillStyle = "#d4d4d8";
+        ctx.fillText(label, leftX, curY);
+
+        ctx.font = `700 ${statFont}px Inter, -apple-system, sans-serif`;
+        ctx.fillStyle = color;
+        ctx.fillText(val, valX, curY);
+        curY += rowGap;
+      });
+
+      curY += 14 * s;
+
+      const avSize = 46 * s;
+      const avImg = document.getElementById("outAvatar");
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(leftX, curY, avSize, avSize, 5 * s);
+      ctx.clip();
+      ctx.fillStyle = "#1a1a1f";
+      ctx.fillRect(leftX, curY, avSize, avSize);
+      try {
+        ctx.drawImage(avImg, leftX, curY, avSize, avSize);
+      } catch (err) {}
+      ctx.restore();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `700 ${Math.round(30 * s)}px Inter, -apple-system, sans-serif`;
+      ctx.fillText(document.getElementById("inHandle").value, leftX + avSize + 13 * s, curY + 2 * s);
+      curY += avSize + 14 * s;
+
+      const footFont = Math.round(11.5 * s);
+      ctx.font = `400 ${footFont}px Inter, -apple-system, sans-serif`;
+      ctx.fillStyle = "rgba(255,255,255,0.82)";
+      const prefixText = "Save 10% on fees ";
+      ctx.fillText(prefixText, leftX, curY);
+      const prefixW = ctx.measureText(prefixText).width;
+
+      const ix = leftX + prefixW + 2 * s;
+      const iy = curY + 1 * s;
+      const iw = 10 * s;
+      const ih = 11 * s;
+      ctx.strokeStyle = "rgba(255,255,255,0.88)";
+      ctx.lineWidth = 1.1 * s;
+      ctx.beginPath();
+      ctx.moveTo(ix + iw * 0.5, iy);
+      ctx.lineTo(ix + iw, iy + ih * 0.22);
+      ctx.lineTo(ix + iw, iy + ih * 0.58);
+      ctx.quadraticCurveTo(ix + iw, iy + ih * 0.88, ix + iw * 0.5, iy + ih);
+      ctx.quadraticCurveTo(ix, iy + ih * 0.88, ix, iy + ih * 0.58);
+      ctx.lineTo(ix, iy + ih * 0.22);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.font = `700 ${footFont}px Inter, -apple-system, sans-serif`;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(document.getElementById("inFooter").value, ix + iw + 5 * s, curY);
+
+      return canvas;
+    }
+
+    document.getElementById("btnDownload").addEventListener("click", function() {
+      const btn = this;
+      btn.textContent = t("btnRendering");
+      try {
+        const canvas = renderStageToCanvas(null);
+        const dataUrl = canvas.toDataURL("image/png");
+        const link = document.createElement("a");
+        const ticker = (document.getElementById("inTicker").value || "axiom").trim();
+        link.download = ticker + "_axiom_pnl.png";
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } finally {
+        btn.textContent = t("btnDownloadPng");
+      }
+    });
+
+    // Плавный экспорт видео с оверлеем и звуком (без дёрганья таймлайна видео)
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recRafId = null;
+    let isExportingVideo = false;
+
+    let sharedAudioCtx = null;
+    let sharedAudioDest = null;
+    let connectedVideoEl = null;
+
+    function stopVideoExport(cancelDownload = false) {
+      isExportingVideo = false;
+      if (recRafId) {
+        cancelAnimationFrame(recRafId);
+        recRafId = null;
+      }
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        if (cancelDownload) {
+          mediaRecorder.ondataavailable = null;
+          mediaRecorder.onstop = null;
+        }
+        mediaRecorder.stop();
+      }
+      const btn = document.getElementById("btnExportVideo");
+      btn.textContent = t("btnExportVideo");
+      btn.style.background = "#24e39a";
+      btn.style.color = "#05130d";
+    }
+
+    document.getElementById("btnExportVideo").addEventListener("click", async function() {
+      const btn = this;
+      const statusEl = document.getElementById("recordStatus");
+
+      if (isExportingVideo) {
+        stopVideoExport(false);
+        return;
+      }
+
+      if (!bgVideo.classList.contains("active") || !bgVideo.src) {
+        statusState = "no_video"; statusEl.textContent = t("stNoVideo");
+        return;
+      }
+
+      if (typeof MediaRecorder === "undefined") {
+        statusState = "no_mr"; statusEl.textContent = t("stNoMr");
+        return;
+      }
+
+      isExportingVideo = true;
+
+      const recCanvas = document.createElement("canvas");
+      renderStageToCanvas(recCanvas, "light");
+      const stream = recCanvas.captureStream(30);
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!sharedAudioCtx) {
+          sharedAudioCtx = new AudioCtx();
+          sharedAudioDest = sharedAudioCtx.createMediaStreamDestination();
+        }
+        if (sharedAudioCtx.state === "suspended") {
+          await sharedAudioCtx.resume();
+        }
+        if (connectedVideoEl !== bgVideo) {
+          const srcNode = sharedAudioCtx.createMediaElementSource(bgVideo);
+          srcNode.connect(sharedAudioDest);
+          srcNode.connect(sharedAudioCtx.destination);
+          connectedVideoEl = bgVideo;
+        }
+        sharedAudioDest.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+      } catch (err) {
+        try {
+          if (bgVideo.captureStream) {
+            bgVideo.captureStream().getAudioTracks().forEach(t => stream.addTrack(t));
+          }
+        } catch (e2) {}
+      }
+
+      const mimeTypes = [
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4",
+        "video/webm;codecs=vp9,opus",
+        "video/webm"
+      ];
+      const chosenMime = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || "";
+
+      recordedChunks = [];
+      mediaRecorder = chosenMime
+        ? new MediaRecorder(stream, { mimeType: chosenMime })
+        : new MediaRecorder(stream);
+
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        isExportingVideo = false;
+        if (recRafId) {
+          cancelAnimationFrame(recRafId);
+          recRafId = null;
+        }
+        const blobType = mediaRecorder.mimeType || "video/webm";
+        const ext = blobType.includes("mp4") ? "mp4" : "webm";
+        const blob = new Blob(recordedChunks, { type: blobType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const ticker = (document.getElementById("inTicker").value || "axiom").trim();
+        link.download = `${ticker}_axiom_overlay.${ext}`;
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+        btn.textContent = t("btnExportVideo");
+        btn.style.background = "#24e39a";
+        btn.style.color = "#05130d";
+        lastSavedExt = ext; statusState = "saved"; statusEl.textContent = `${t("stSaved")} (.${ext})`;
+      };
+
+      bgVideo.muted = false;
+      if (bgVideo.paused) {
+        await bgVideo.play().catch(() => {});
+      }
+
+      mediaRecorder.start(250);
+      btn.textContent = t("btnSaveVideo");
+      btn.style.background = "#ff4d67";
+      btn.style.color = "#ffffff";
+      statusState = "recording"; statusEl.textContent = t("stRecording");
+
+      function loopDraw() {
+        if (!isExportingVideo || !mediaRecorder || mediaRecorder.state !== "recording") return;
+        renderStageToCanvas(recCanvas, "light");
+        recRafId = requestAnimationFrame(loopDraw);
+      }
+      recRafId = requestAnimationFrame(loopDraw);
+    });
+
+    updateBadges();
+    syncText();
+  </script>
+</body>
+</html>
